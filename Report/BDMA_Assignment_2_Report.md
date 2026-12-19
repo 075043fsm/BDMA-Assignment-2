@@ -35,7 +35,7 @@ Weeks 1 to 3 contribute 30 eligible appearances. Week 4 is excluded because the 
 
 ## Data validation and method
 
-The return outcome was recalculated by matching each title to the next week's chart. The CSV's pre-filled `returned_next_week` field has **12 mismatches** against this direct title-and-week comparison, so it should not be used as the analytical source of truth. The accompanying MongoDB pipeline derives return status through a self-lookup against the following week's chart.
+The return outcome was recalculated by matching each title to the next week's chart. The CSV's pre-filled `returned_next_week` field has **13 mismatches** against this direct title-and-week comparison, so it should not be used as the analytical source of truth. The accompanying MongoDB pipeline derives return status through a self-lookup against the following week's chart.
 
 The language analysis uses grouping and percentage calculation. The return analysis uses a self-lookup, eligibility filtering, conditional aggregation, and percentage calculation. No live MongoDB database was created or populated for this assignment.
 
