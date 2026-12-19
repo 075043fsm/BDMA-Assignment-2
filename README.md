@@ -20,7 +20,7 @@ This project analyses a simulated four-week weekly chart dataset (40 title-week 
 - Top 5 following-week return rate: 15/15 (100%).
 - Ranks 6-10 following-week return rate: 15/15 (100%).
 
-Return status is derived by matching the same title in the immediately following week's chart. Week 4 is excluded from return eligibility because Week 5 is not present. The pre-filled return flag in the CSV has 13 mismatches against this direct comparison and is not used as the source of truth.
+Return status is derived by matching the same title in the immediately following week's chart. Week 4 is excluded from return eligibility because Week 5 is not present. The pre-filled return flag in the CSV has 12 mismatches against this direct comparison and is not used as the source of truth.
 
 ## Repository structure
 
