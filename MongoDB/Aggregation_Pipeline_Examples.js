@@ -1,8 +1,10 @@
-// Illustrative MongoDB aggregation examples for the simulated OTT dataset.
-// Collection name: weekly_chart
-// These pipelines are examples only. No live database was created or populated.
+// MongoDB aggregation pipelines for the simulated OTT chart dataset.
+// Collection: weekly_chart
+// No live database was created or populated for this assignment.
+// Expected fields: week (e.g. "2026-W01"), title, language_group,
+// rank, viewing_hours_millions.
 
-// Problem 1: viewing hours and share by language group.
+// PROBLEM 1: Compare total viewing hours and share by language group.
 db.weekly_chart.aggregate([
   {
     $group: {
@@ -11,23 +13,26 @@ db.weekly_chart.aggregate([
     }
   },
   {
-    $setWindowFields: {
-      output: {
-        overall_viewing_hours: {
-          $sum: "$total_viewing_hours",
-          window: { documents: ["unbounded", "unbounded"] }
+    $group: {
+      _id: null,
+      overall_viewing_hours: { $sum: "$total_viewing_hours" },
+      groups: {
+        $push: {
+          language_group: "$_id",
+          total_viewing_hours: "$total_viewing_hours"
         }
       }
     }
   },
+  { $unwind: "$groups" },
   {
     $project: {
       _id: 0,
-      language_group: "$_id",
-      total_viewing_hours: 1,
+      language_group: "$groups.language_group",
+      total_viewing_hours: "$groups.total_viewing_hours",
       viewing_hour_share_pct: {
         $multiply: [
-          { $divide: ["$total_viewing_hours", "$overall_viewing_hours"] },
+          { $divide: ["$groups.total_viewing_hours", "$overall_viewing_hours"] },
           100
         ]
       }
@@ -36,21 +41,80 @@ db.weekly_chart.aggregate([
   { $sort: { language_group: 1 } }
 ]);
 
-// Problem 2: rank-group eligibility and following-week return.
-// The application logic should first pair each record with the same title
-// in the immediately following week, then aggregate by rank_group.
-// This pipeline assumes a prepared field named returned_next_week.
+// PROBLEM 2: Compare following-week return rates for Top 5 and ranks 6-10.
+// First derive the next week's label, then retrieve the complete next-week chart.
+// An appearance is eligible only when that next-week chart exists.
+// It is a return only when the same title is present in that chart.
 db.weekly_chart.aggregate([
   {
     $set: {
+      week_prefix: { $substrBytes: ["$week", 0, 5] },
+      week_number: { $toInt: { $substrBytes: ["$week", 6, 2] } },
+      rank_number: { $toInt: "$rank" }
+    }
+  },
+  {
+    $set: {
+      next_week_number: { $add: ["$week_number", 1] }
+    }
+  },
+  {
+    $set: {
+      next_week: {
+        $concat: [
+          "$week_prefix",
+          "W",
+          {
+            $cond: [
+              { $lt: ["$next_week_number", 10] },
+              { $concat: ["0", { $toString: "$next_week_number" }] },
+              { $toString: "$next_week_number" }
+            ]
+          }
+        ]
+      },
       rank_group: {
-        $cond: [{ $lte: ["$rank", 5] }, "Top 5", "Ranks 6-10"]
+        $cond: [
+          { $lte: ["$rank_number", 5] },
+          "Top 5",
+          "Ranks 6-10"
+        ]
       }
     }
   },
   {
-    $match: { has_following_week: true }
+    $lookup: {
+      from: "weekly_chart",
+      let: { nextWeekLabel: "$next_week" },
+      pipeline: [
+        { $match: { $expr: { $eq: ["$week", "$$nextWeekLabel"] } } },
+        { $project: { _id: 0, title: 1 } }
+      ],
+      as: "next_week_chart"
+    }
   },
+  {
+    $set: {
+      has_following_week_chart: {
+        $gt: [{ $size: "$next_week_chart" }, 0]
+      },
+      returned_next_week: {
+        $gt: [
+          {
+            $size: {
+              $filter: {
+                input: "$next_week_chart",
+                as: "nextTitle",
+                cond: { $eq: ["$$nextTitle.title", "$title"] }
+              }
+            }
+          },
+          0
+        ]
+      }
+    }
+  },
+  { $match: { has_following_week_chart: true } },
   {
     $group: {
       _id: "$rank_group",
@@ -76,3 +140,7 @@ db.weekly_chart.aggregate([
   },
   { $sort: { rank_group: 1 } }
 ]);
+
+// Note: the next-week label calculation is scoped to the supplied 2026-W01
+// through 2026-W04 sample. A production pipeline should handle ISO week/year
+// rollover explicitly (for example, by storing a true date/week-start field).
